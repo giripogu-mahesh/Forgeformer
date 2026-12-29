@@ -1,6 +1,42 @@
-# ForgeFormer — Mechanistic Interpretability Arithmetic Model
+# ForgeFormer | Inside a two-layer arithmetic Transformer
 
-A manually wired, fixed-weight, two-layer Transformer-style arithmetic circuit that adds every pair of two-digit integers from 10 through 99.
+How does a carry move from the units column to the tens column? ForgeFormer makes that path explicit with fixed attention masks and two hand-wired PyTorch MLPs. Both inputs are integers from 10 to 99.
+
+## Follow one calculation
+
+For **25 + 37**, the first MLP receives 5 and 7. It produces the units digit 2 and a carry of 1. A separate attention head routes that carry to the tens computation, where 2 + 3 + 1 gives 6. The decoded sum is **62**.
+
+```mermaid
+flowchart TD
+  A["25 + 37"] --> B["Units digits 5 and 7"]
+  A --> C["Tens digits 2 and 3"]
+  B --> D["Units MLP"]
+  D --> E["Units digit 2"]
+  D --> F["Carry head passes 1"]
+  C --> G["Tens MLP"]
+  F --> G
+  G --> H["Tens digit 6"]
+  H --> I["Decode 62"]
+  E --> I
+```
+
+## Test the role of the carry head
+
+After [setup](#requirements), run the same intervention on two inputs. Only the second units digit changes.
+
+```bash
+python tools/run_ablations.py 25 37
+python tools/run_ablations.py 25 31
+```
+
+| Input | Expected baseline | Expected with `carry_route` disabled | Why |
+| --- | ---: | ---: | --- |
+| 25 + 37 | 62 | 52 | Losing the carry removes one ten. |
+| 25 + 31 | 56 | 56 | No carry is needed. |
+
+These are predictions from the circuit design. Compare them with the script output. The second example controls for whether blocking the head changes a sum that needs no carry.
+
+[Model implementation](forgeformer/model.py) · [Ablation script](tools/run_ablations.py) · [Correctness tests](tests/test_forgeformer.py)
 
 ## What it does
 
@@ -58,7 +94,7 @@ python main.py --test
 Run unit tests (install pytest first with `pip install pytest`):
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
 ## Interpretability tools
